@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:${POSTGRES_VERSION}-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: guess_game
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: always
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        PYTHON_VERSION: ${PYTHON_VERSION}
+    init: true
+    environment:
+      FLASK_DB_TYPE: postgres
+      FLASK_DB_HOST: db
+      FLASK_DB_PORT: 5432
+      FLASK_DB_NAME: guess_game
+      FLASK_DB_USER: postgres
+      FLASK_DB_PASSWORD: ${POSTGRES_PASSWORD}
+    expose:
+      - "5000"
+    deploy:
+      replicas: 2
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: always
+
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        NODE_VERSION: ${NODE_VERSION}
+        NGINX_VERSION: ${NGINX_VERSION}
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: always
+
+volumes:
+  pgdata:
